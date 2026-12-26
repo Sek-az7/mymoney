@@ -115,11 +115,19 @@ function pageHome() {
     <div class="big num" style="margin:4px 0 14px">${money(s.net)}</div>
     <div class="row gap10"><div class="pill" style="background:color-mix(in srgb,var(--inc) 14%,transparent)"><div class="l">↓ Income</div><div class="v inc num">${money(s.income)}</div></div>
     <div class="pill" style="background:color-mix(in srgb,var(--exp) 14%,transparent)"><div class="l">↑ Expenses</div><div class="v exp num">${money(s.expense)}</div></div></div></div>
+  ${backupNudge()}
   <button class="card row" style="width:100%;text-align:left;gap:14px" data-nav="budgets">${ring(s.used, 58, 4.5, pct(s.used))}
     <div><div style="font-weight:600;font-size:15px">Monthly budget</div><div class="mut" style="font-size:13px;margin-top:2px">${money(s.left)} left · ${s.daysLeft} days</div></div></button>
   <div class="row" style="margin:18px 2px 0"><b style="font-size:17px">Recent</b><span class="sp"></span>${list.length ? '<button class="link" data-nav="activity">See all</button>' : ''}</div>
   <div class="card" style="padding:4px 14px">${list.length ? list.map(t => txRow(t)).join('') : '<div class="empty"><div class="e">✨</div>No transactions yet.<br>Tap + to add your first one.</div>'}</div>
   </div>`;
+}
+
+function backupNudge() {
+  if (!db.txns.length) return '';
+  const last = S().lastBackup ? new Date(S().lastBackup) : null, days = last ? Math.floor((Date.now() - last) / 864e5) : null;
+  if (last && days < 7) return '';
+  return `<div class="card row gap10" style="border:1.5px solid var(--acc)"><span style="font-size:20px">💾</span><div style="flex:1;font-size:13px"><b style="font-size:14px">${last ? `Last backup ${days} days ago` : 'No backup yet'}</b><div class="mut" style="margin-top:2px">Save a copy to Files or iCloud Drive so you never lose your entries.</div></div><button class="chip on" data-action="backup">Back up</button></div>`;
 }
 
 function pageActivity() {
@@ -310,7 +318,7 @@ document.addEventListener('click', e => {
     case 'edit-budgets': ui.editBudgets = true; renderSheet(); break;
     case 'close-budgets': ui.editBudgets = false; renderSheet(); render(); break;
     case 'goal-add': { const v = parseFloat((prompt(`Add to ${S().goal.name}:`) || '').replace(',', '.')); if (v > 0) { S().goal.saved += v; save(); render(); toast(`Added ${money(v)}`); } break; }
-    case 'backup': download(`mymoney-backup-${todayISO()}.json`, JSON.stringify(db, null, 1), 'application/json'); break;
+    case 'backup': S().lastBackup = new Date().toISOString(); save(); download(`mymoney-backup-${todayISO()}.json`, JSON.stringify(db, null, 1), 'application/json'); render(); break;
     case 'csv': download(`mymoney-${todayISO()}.csv`, 'date,type,category,amount,note\n' + sorted().map(t => [t.date, t.income ? 'income' : 'expense', catName(t.cat), t.amount.toFixed(2), '"' + (t.note || '').replace(/"/g, '""') + '"'].join(',')).join('\n'), 'text/csv'); break;
     case 'wipe': if (db.txns.length && confirm(`Delete all ${db.txns.length} transactions? This can't be undone.`)) { db.txns = []; save(); render(); toast('All transactions deleted'); } break;
   }
